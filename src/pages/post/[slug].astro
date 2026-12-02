@@ -3,6 +3,8 @@ import Layout from "../../layouts/Layout.astro";
 import { blogService } from "../../services/blogService";
 import AiInsight from "../../components/AiInsight";
 import { blogConfig } from "../../blog.config";
+import { createClient } from '@supabase/supabase-js';
+import { VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY } from 'astro:env/server';
 
 const { slug } = Astro.params;
 
@@ -17,6 +19,22 @@ if (!post) {
 }
 
 const author = await blogService.getAuthorById(post.authorId);
+
+const accessToken = Astro.cookies.get('sb-access-token')?.value;
+let isAdmin = false;
+if (accessToken) {
+  try {
+    const supabase = createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, {
+      auth: { persistSession: false }
+    });
+    const { data: { user } } = await supabase.auth.getUser(accessToken);
+    if (user) {
+      isAdmin = true;
+    }
+  } catch (e) {
+    console.error("Erro ao validar token de admin no post detail:", e);
+  }
+}
 
 // Buscar todos os posts da mesma categoria para artigos relacionados
 const { list: allCategoryPosts } = await blogService.getPostsByCategory(
@@ -423,4 +441,16 @@ if (post.publishDateRaw) {
       </div>
     </div>
   </div>
+  {isAdmin && (
+    <div class="fixed bottom-6 right-6 z-50">
+      <a
+        href={`/admin/edit/${post.id}`}
+        class="flex items-center justify-center gap-2 bg-secondary hover:bg-primary text-primary hover:text-secondary font-black py-4 px-6 rounded-full shadow-2xl transition-all hover:-translate-y-1 active:scale-95 uppercase tracking-widest text-xs border border-primary/20"
+        title="Editar este artigo no painel administrativo"
+      >
+        <span class="material-symbols-outlined text-lg">edit</span>
+        Editar Artigo
+      </a>
+    </div>
+  )}
 </Layout>

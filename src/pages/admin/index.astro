@@ -37,11 +37,43 @@ if (Astro.request.method === 'POST') {
   }
 }
 
-// 1. Carregar posts do Blog
+// 1. Carregar posts do Blog (todos, incluindo rascunhos)
 let posts = [];
 try {
-  const response = await blogService.getAllPosts(1, 100);
-  posts = response.list;
+  const { data, error } = await supabaseBlog
+    .from('posts')
+    .select('*')
+    .order('publish_date', { ascending: false, nullsFirst: false });
+
+  if (error) throw error;
+
+  const formatDate = (raw: string | undefined): string => {
+    if (!raw) return '';
+    try {
+      return new Date(raw).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return raw;
+    }
+  };
+
+  posts = (data || []).map((record: any) => ({
+    id: record.id?.toString() || record.Id?.toString() || '',
+    title: record.title,
+    slug: record.slug,
+    excerpt: record.excerpt,
+    content: record.content,
+    category: record.category,
+    authorId: record.author_id?.toString() || record.authorId?.toString(),
+    publishDate: formatDate(record.publish_date || record.publishDate),
+    readTime: record.read_time || record.readTime,
+    imageUrl: record.image_url || record.imageUrl,
+    isFeatured: record.is_featured ?? record.isFeatured ?? false,
+    status: record.status
+  }));
 } catch (e) {
   console.error("Erro ao carregar posts:", e);
 }
@@ -195,6 +227,9 @@ const formatDuration = (secs: number) => {
                       {post.title}
                       {post.isFeatured && (
                         <span class="ml-2 bg-primary/20 text-secondary border border-primary/30 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest">Destaque</span>
+                      )}
+                      {post.status === 'DRAFT' && (
+                        <span class="ml-2 bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest">Rascunho</span>
                       )}
                     </td>
                     <td class="px-8 py-5 text-text-muted">

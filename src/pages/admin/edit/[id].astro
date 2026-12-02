@@ -27,11 +27,19 @@ try {
   console.error("Erro ao carregar autores:", e);
 }
 
-// 2. Carregar o artigo atual
+// 2. Carregar o artigo atual (suporta ID UUID ou Slug na URL)
 let post = null;
 try {
-  const cleanId = isNaN(Number(id)) ? id : parseInt(id);
-  const { data, error } = await supabaseBlog.from('posts').select('*').eq('id', cleanId).single();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  let query = supabaseBlog.from('posts').select('*');
+  
+  if (isUuid) {
+    query = query.eq('id', id);
+  } else {
+    query = query.eq('slug', id);
+  }
+
+  const { data, error } = await query.single();
   if (error || !data) {
     return Astro.redirect('/404');
   }
@@ -92,11 +100,11 @@ if (Astro.request.method === 'POST') {
       return new Response(JSON.stringify({ error: 'Por favor, preencha todos os campos obrigatórios (Título, Slug, Autor e Conteúdo).' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
     }
 
-    // Atualizar no banco com suporte híbrido a UUID e inteiros
-    const cleanId = isNaN(Number(id)) ? id : parseInt(id);
+    // Atualizar no banco usando o UUID do post carregado
+    const postUuid = post.id;
     const cleanAuthorId = isNaN(Number(authorId)) ? authorId : parseInt(authorId);
 
-    console.log("DEBUG: Atualizando Post no Supabase...", { cleanId, slug, imageUrl });
+    console.log("DEBUG: Atualizando Post no Supabase...", { postUuid, slug, imageUrl });
 
     const { data: updatedData, error } = await supabaseBlog.from('posts').update({
       title,
@@ -111,7 +119,7 @@ if (Astro.request.method === 'POST') {
       status,
       seo_title: seoTitle || null,
       seo_description: seoDescription || null
-    }).eq('id', cleanId).select();
+    }).eq('id', postUuid).select();
 
     console.log("DEBUG: Retorno exato do Supabase pós-update:", { updatedData, error });
 
